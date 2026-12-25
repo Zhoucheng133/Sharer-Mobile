@@ -6,7 +6,10 @@
 
 Share files from an Android phone with devices on the same local network. The phone hosts the web interface. Visitors can preview, download or upload files in a browser without an internet connection or a cloud account.
 
-**Android only. Requires Android 7.0 or later on ARM64, ARMv7 or x86_64.**
+> [!NOTE]
+> This project was mainly built through **vibe coding**. If you find an issue, feel free to open an Issue or PR.
+
+**Android only. Requires Android 7.0 or later on ARM64.**
 
 ## Start sharing
 
