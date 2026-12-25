@@ -65,18 +65,3 @@ flutter build apk --release --target-platform android-arm64
 ```
 
 脚本构建并嵌入网页，运行 Go 测试，交叉编译并检查导出符号，再将 `core/build/libserver.so` 复制到 `android/app/src/main/jniLibs/arm64-v8a/libserver.so`。Flutter 绑定见 [server.dart](lib/data/server.dart)，与 [library.go](core/library.go) 的账号 JSON 和只读整数指针接口配套。
-
-## 手动发布 Android 版本
-
-在 GitHub 的 Actions → [Android release](.github/workflows/android-release.yml) → Run workflow 中选择要发布的分支并手动运行。推送代码或标签不会触发发布。工作流固定使用 Flutter 3.41.6，构建三个架构的内核，执行测试并运行 `flutter build apk --split-per-abi --release`。签名校验通过后，GitHub Release 会单独附上 `armeabi-v7a`、`arm64-v8a` 和 `x86_64` 的 APK。
-
-首次发布前，在仓库的 Settings → Secrets and variables → Actions 配置以下仓库密钥。后续版本请沿用同一签名，缺少密钥时工作流会停止。
-
-| Secret | 内容 |
-| --- | --- |
-| `ANDROID_KEYSTORE_BASE64` | 发布密钥库文件的单行 Base64 |
-| `ANDROID_STORE_PASSWORD` | 密钥库密码 |
-| `ANDROID_KEY_ALIAS` | 签名密钥别名 |
-| `ANDROID_KEY_PASSWORD` | 签名密钥密码 |
-
-先提交 `pubspec.yaml` 和 [documents/changelog.md](documents/changelog.md)。工作流从所选分支读取版本号，`2.0.0` 和 `2.0.0+42` 都对应 `v2.0.0`。如果 Release 已存在，工作流会报错退出。否则会复用已有标签或在所选提交上创建新标签，使用标签中的代码构建 APK，并以该标签中的更新日志全文作为发布正文。Android 构建号优先使用版本号中 `+` 后的数字，未指定时使用工作流运行序号加 2。

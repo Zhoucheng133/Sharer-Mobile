@@ -65,18 +65,3 @@ flutter build apk --release --target-platform android-arm64
 ```
 
 The script builds and embeds the web UI, runs Go tests, cross-compiles the library, checks exports and copies `core/build/libserver.so` to `android/app/src/main/jniLibs/arm64-v8a/libserver.so`. The [Flutter bindings](../lib/data/server.dart) use the JSON account list and read-only integer pointer defined by [library.go](../core/library.go).
-
-## Publish Android releases manually
-
-In GitHub Actions, open [Android release](../.github/workflows/android-release.yml), select **Run workflow**, choose a branch and start the run. Pushes and tags do not trigger publication. The workflow pins Flutter 3.41.6, rebuilds the core for all three ABIs, runs tests and executes `flutter build apk --split-per-abi --release`. After signature checks it publishes separate APKs for `armeabi-v7a`, `arm64-v8a` and `x86_64` on GitHub Releases.
-
-Before the first release, add these repository secrets under Settings → Secrets and variables → Actions. Reuse the signing key for updates. Missing secrets stop publication.
-
-| Secret | Value |
-| --- | --- |
-| `ANDROID_KEYSTORE_BASE64` | Release keystore encoded as a single Base64 line |
-| `ANDROID_STORE_PASSWORD` | Keystore password |
-| `ANDROID_KEY_ALIAS` | Signing key alias |
-| `ANDROID_KEY_PASSWORD` | Signing key password |
-
-Commit `pubspec.yaml` and [documents/changelog.md](changelog.md) before starting. Both `2.0.0` and `2.0.0+42` map to `v2.0.0`. An existing release fails the run. Otherwise the workflow reuses the existing tag or creates it at the selected commit. The APKs and full changelog come from the tagged revision. The Android build number uses the numeric suffix when present, otherwise the workflow run number plus 2.
