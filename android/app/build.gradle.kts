@@ -27,17 +27,27 @@ android {
         versionName = flutter.versionName
     }
 
+    val releaseStore = System.getenv("ANDROID_KEYSTORE_PATH")
+    if (releaseStore != null) {
+        signingConfigs.create("publish") {
+            storeFile = file(releaseStore)
+            storePassword = System.getenv("ANDROID_STORE_PASSWORD")
+            keyAlias = System.getenv("ANDROID_KEY_ALIAS")
+            keyPassword = System.getenv("ANDROID_KEY_PASSWORD")
+        }
+    }
+
     buildTypes {
         configureEach {
-            // The embedded Go library is distributed only for ARM64.
-            ndk.abiFilters.clear()
-            ndk.abiFilters.add("arm64-v8a")
+            // Flutter manages the ABI split itself. Local single APKs use the bundled library.
+            if (project.findProperty("split-per-abi") != "true") {
+                ndk.abiFilters.clear()
+                ndk.abiFilters.add("arm64-v8a")
+            }
         }
         debug { applicationIdSuffix = ".debug" }
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName(if (releaseStore == null) "debug" else "publish")
         }
     }
 }

@@ -8,24 +8,36 @@ case "$(uname -s)" in
 esac
 ndk="${ANDROID_NDK_HOME:-${ANDROID_HOME:-$sdk}/ndk/28.2.13676358}"
 bin="$ndk/toolchains/llvm/prebuilt/$host/bin"
-cc="$bin/aarch64-linux-android24-clang"
-[[ -x "$cc" ]] || { echo "Set ANDROID_NDK_HOME to your NDK installation." >&2; exit 1; }
 (
   cd core/frontend
   bun install --frozen-lockfile
   bun run build
 )
-(
-  cd core
-  go test ./...
-  mkdir -p build
-  CGO_ENABLED=1 GOOS=android GOARCH=arm64 CC="$cc" \
-    go build -trimpath -buildmode=c-shared -ldflags="-s -w" -o build/libserver.so .
-  grep -F 'extern void StartServer(char* port, char* path, char* users, int* readonly);' build/libserver.h
-  grep -F 'extern void StopServer(void);' build/libserver.h
-  exports=$("$bin/llvm-nm" -D --defined-only build/libserver.so)
-  for symbol in StartServer StopServer; do
-    grep -E " T ${symbol}$" <<< "$exports"
-  done
-)
-install -m 644 core/build/libserver.so android/app/src/main/jniLibs/arm64-v8a/libserver.so
+(cd core && go test ./...)
+
+build_library() {
+  local abi=$1 arch=$2 compiler=$3
+  local out="build/$abi" cc="$bin/${compiler}24-clang"
+  if [[ "$abi" == arm64-v8a ]]; then out=build; fi
+  [[ -x "$cc" ]] || { echo "Missing NDK compiler: $cc" >&2; exit 1; }
+  (
+    cd core
+    mkdir -p "$out"
+    export CGO_ENABLED=1 GOOS=android GOARCH="$arch" CC="$cc"
+    if [[ "$arch" == arm ]]; then export GOARM=7; fi
+    go build -trimpath -buildmode=c-shared -ldflags="-s -w" -o "$out/libserver.so" .
+    grep -F 'extern void StartServer(char* port, char* path, char* users, int* readonly);' "$out/libserver.h"
+    grep -F 'extern void StopServer(void);' "$out/libserver.h"
+    exports=$("$bin/llvm-nm" -D --defined-only "$out/libserver.so")
+    for symbol in StartServer StopServer; do
+      grep -E " T ${symbol}$" <<< "$exports"
+    done
+  )
+  local dest="android/app/src/main/jniLibs/$abi"
+  mkdir -p "$dest"
+  install -m 644 "core/$out/libserver.so" "$dest/libserver.so"
+}
+
+build_library arm64-v8a arm64 aarch64-linux-android
+build_library armeabi-v7a arm armv7a-linux-androideabi
+build_library x86_64 amd64 x86_64-linux-android
