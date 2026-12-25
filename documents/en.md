@@ -1,38 +1,67 @@
+<p align="center"><img src="../assets/icon.png" width="96" alt="Sharer"></p>
+
 # Sharer Mobile
 
-## Introduction
+[简体中文](../README.md) · [Desktop app](https://github.com/Zhoucheng133/Sharer-App) · [Sharer Core](https://github.com/Zhoucheng133/Sharer-Core) · [Sharer Web](https://github.com/Zhoucheng133/Sharer-Web)
 
-<img src="../assets/icon.png" width="100px">
+Share files from an Android phone with devices on the same local network. The phone hosts the web interface. Visitors can preview, download or upload files in a browser without an internet connection or a cloud account.
 
-![License](https://img.shields.io/badge/License-MIT-dark_green)
+**Android only. Requires an ARM64 device running Android 7.0 or later.**
 
-This is the mobile version of [Sharer App](https://github.com/Zhoucheng133/Sharer-App), which lets you use your mobile device as a server, allowing various devices on the local network to access it through a web browser.
+## Start sharing
 
-**Supports both Android and iOS devices.** If you're looking for the desktop version, please visit the [Sharer App](https://github.com/Zhoucheng133/Sharer-App) repository.
+1. Connect both devices to the same trusted network.
+2. In **Files**, tap **Add files** to import files or photos, or create a folder first. Imports are copies stored inside the app.
+3. Check **Settings**. New installations allow anonymous, read-only access. To receive uploads, add an account first, then turn off **Read only for everyone**.
+4. In **Sharing**, tap **Start sharing**. Scan the QR code or open the full address in another device's browser, such as `http://192.168.1.20:8080`. Tap the code to enlarge it.
+5. Keep the app running during transfers. Tap **Stop sharing** when finished or before changing the port, accounts or permissions.
 
-[**Sharer**](https://github.com/Zhoucheng133/Sharer-App) | **★ Sharer Mobile**
+<p align="center">
+  <img src="../screenshots/en/1.png" width="31%" alt="Active sharing and QR code">
+  <img src="../screenshots/en/2.png" width="31%" alt="Shared files on the phone">
+  <img src="../screenshots/en/3.png" width="31%" alt="Port and account permissions">
+</p>
 
-Core component: [Sharer-Core](https://github.com/Zhoucheng133/Sharer-Core)  
-Frontend page: [Sharer-Web](https://github.com/Zhoucheng133/Sharer-Web)
+Long-press to select multiple items and use the menu to copy, move, share or delete them. For a copy or move, open the destination folder and confirm. Search covers the current folder. The browser supports list and grid views, image and document previews, and ZIP downloads.
 
-> [!NOTE]
-> This app does NOT require an internet connection, but on some devices, authorization to use Wi-Fi is required to start the server.
+![Shared files in a desktop browser](../screenshots/en/web.png)
 
-## Screenshots
+## Access controls
 
-### App
+| Setting | Browser access |
+| --- | --- |
+| No accounts | Anyone who can reach the server can connect |
+| One or more accounts | Visitors must sign in. Each account can be read-only or restricted to an existing subfolder such as `Photos/2026`. Leave the folder blank to share the entire library |
+| Read only for everyone | Overrides account permissions. Visitors can browse, preview and download |
+| Read and write | Visitors can also upload, create folders, rename, copy, move and delete items |
 
-<img src="../screenshots/en/1.png" width="600px" />
+The server listens on all interfaces. Switching addresses only changes the displayed link. HTTP sends passwords and files without encryption. Use a trusted network and check the shared folder for hidden files. Android Keystore protects the local account configuration. Stopping the server ends login sessions.
 
-### Page
+Upgrades keep the existing shared directory, valid port, language and enabled login. Anonymous access defaults to read-only after migration. Export important files before uninstalling or clearing app data, which removes the local copies.
 
-<img src="../screenshots/en/2.png"/>
-<img src="../screenshots/en/3.png" />
+If the browser cannot connect, confirm that sharing is on, refresh the address and select the IP for the same network. Guest Wi-Fi isolation, VPNs and background restrictions may interrupt access. If the port is busy, choose another from 1024 to 65535.
 
-## Build on Your Device
+## Build and test
 
-If you need to manually build the dynamic/static library for Sharer-Core (static library on iOS, dynamic library on Android), you can visit the [Sharer-Core repository page](https://github.com/Zhoucheng133/Sharer-Core) for instructions.
+The ARM64 library is included. The build was tested with Flutter 3.41.6, Dart 3.11.4, JDK 17 and Android SDK 36.
 
-You need to have Flutter installed on your device (this project uses Flutter `3.41`).
+```sh
+flutter pub get
+flutter analyze
+flutter test
+flutter build apk --release --target-platform android-arm64
+```
 
-The built dynamic/static libraries are located at `ios/libserver.xcframework` and `android/app/src/main/jniLibs/arm64-v8a`.
+Find the APK at `build/app/outputs/flutter-apk/app-release.apk`. Release builds currently use the debug key for local testing. Configure your own signing key before publishing. Debug builds use a separate `.debug` application ID. After replacing `assets/icon.png`, run `dart run flutter_launcher_icons` to regenerate the Android icons.
+
+### Rebuild the core
+
+Only needed after changing the core or web interface. On macOS or Linux, install Go 1.26, Bun 1.4, Node.js 22.13+ and Android NDK 28.2.13676358. Set `ANDROID_NDK_HOME` for a custom installation.
+
+```sh
+git submodule update --init --recursive
+./tool/build_core.sh
+flutter build apk --release --target-platform android-arm64
+```
+
+The script builds and embeds the web UI, runs Go tests, cross-compiles the library, checks exports and copies `core/build/libserver.so` to `android/app/src/main/jniLibs/arm64-v8a/libserver.so`. The [Flutter bindings](../lib/data/server.dart) use the JSON account list and read-only integer pointer defined by [library.go](../core/library.go).
