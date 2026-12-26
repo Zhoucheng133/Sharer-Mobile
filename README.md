@@ -65,11 +65,11 @@ APK 位于 `build/app/outputs/flutter-apk/app-release.apk`。当前 release 构�
 
 ```sh
 git submodule update --init --recursive
-./tool/build_core.sh
+./rebuild-core.sh
 flutter build apk --release --target-platform android-arm64
 ```
 
-脚本构建并嵌入网页，运行 Go 测试，交叉编译并检查导出符号，再将 `core/build/libserver.so` 复制到 `android/app/src/main/jniLibs/arm64-v8a/libserver.so`。Flutter 绑定见 [server.dart](lib/data/server.dart)，与 [library.go](core/library.go) 的 `StartServices` 接口配套，传入账号 JSON、只读标志和服务位掩码。
+脚本构建并嵌入网页，运行 Go 测试，交叉编译并检查导出符号，再将 `core/build/<abi>/libserver.so` 复制到 `android/app/src/main/jniLibs/<abi>/libserver.so`。Flutter 绑定见 [server.dart](lib/data/server.dart)，与 [library.go](core/library.go) 的 `StartServices` 接口配套，传入账号 JSON、只读标志和服务位掩码。
 
 在 macOS 上可额外构建本机动态库，运行包含实际网页和 WebDAV 请求的集成测试。
 
