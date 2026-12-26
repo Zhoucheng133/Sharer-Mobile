@@ -68,6 +68,7 @@ class Strings {
   String get system => call('System default', '跟随系统', '跟隨系統');
   String get language => call('Language', '语言', '語言');
   String get appearance => call('Appearance', '外观', '外觀');
+  String get licenses => call('Open source licenses', '开源许可', '開源授權');
   String get about => call('About Sharer', '关于 Sharer', '關於 Sharer');
   String get username => call('Username', '用户名', '使用者名稱');
   String get password => call('Password', '密码', '密碼');

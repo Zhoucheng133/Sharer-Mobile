@@ -6,6 +6,7 @@ import '../data/config.dart';
 import '../data/controller.dart';
 import '../data/files.dart';
 import '../data/server.dart';
+import 'about.dart';
 import 'common.dart';
 import 'strings.dart';
 
@@ -90,20 +91,14 @@ class Settings extends StatelessWidget {
   Future<void> about(BuildContext context) async {
     final info = await PackageInfo.fromPlatform();
     if (!context.mounted) return;
-    showAboutDialog(
+    await showDialog<void>(
       context: context,
-      applicationIcon: Image.asset('assets/icon.png', width: 50),
-      applicationName: 'Sharer',
-      applicationVersion: info.version,
-      children: [
-        TextButton.icon(
-          onPressed: () => launchUrl(
-            Uri.parse('https://github.com/Zhoucheng133/Sharer-Mobile'),
-          ),
-          icon: const Icon(Icons.open_in_new),
-          label: const Text('GitHub · Sharer Mobile'),
+      builder: (_) => SharerAboutDialog(
+        version: info.version,
+        onGitHub: () => launchUrl(
+          Uri.parse('https://github.com/Zhoucheng133/Sharer-Mobile'),
         ),
-      ],
+      ),
     );
   }
 
