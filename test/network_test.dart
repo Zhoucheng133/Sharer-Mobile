@@ -66,7 +66,7 @@ void main() {
         await server.start(dav, root.path);
         await check('GET', '/api/auth', 404);
         await check('PROPFIND', '/dav', 207);
-        await check('PUT', '/dav/file', 403);
+        await check('PUT', '/dav/file', 201);
         await server.stop();
 
         await server.start(dav.copyWith(davAtRoot: true), root.path);
@@ -77,6 +77,7 @@ void main() {
         await Directory('${root.path}/team').create();
         final both = config.copyWith(
           services: Services.both,
+          readOnly: true,
           davAtRoot: true,
           users: [const Account('alex', 'p:a', root: 'team')],
         );

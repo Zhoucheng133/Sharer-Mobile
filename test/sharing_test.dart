@@ -205,6 +205,7 @@ void main() {
     expect(find.text('Omit /dav from the WebDAV address'), findsNothing);
     await tap(find.text('Sharing'));
     await tap(find.text('Start sharing'));
+    await tap(find.text('Start sharing').last);
     expect(find.text(model.davUrl!), findsOneWidget);
     expect(find.text(model.url!), findsOneWidget);
     expect(find.text('Copy'), findsNWidgets(2));
@@ -217,6 +218,9 @@ void main() {
     await tester.pumpWidget(Sharer(model));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Start sharing'));
+    await tester.pumpAndSettle();
+    expect(find.text('Anyone on the network'), findsOneWidget);
+    await tester.tap(find.text('Start sharing').last);
     await tester.pumpAndSettle();
     expect(find.text('Stop sharing'), findsOneWidget);
     await tester.tap(find.text('Stop sharing'));

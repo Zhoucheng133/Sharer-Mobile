@@ -67,12 +67,13 @@ void main() {
     expect(prefs.getString('password'), 'old');
     expect(prefs.getBool('useAuth'), true);
   });
-  test('new and anonymous installations start read only', () async {
+  test('only legacy anonymous installations start read only', () async {
     await prefs.setBool('useAuth', false);
     expect(Config.legacy(prefs).users, isEmpty);
     expect(Config.legacy(prefs).readOnly, isTrue);
     await prefs.clear();
-    expect(Config.legacy(prefs).readOnly, isTrue);
+    expect(const Config().readOnly, isFalse);
+    expect(Config.legacy(prefs).readOnly, isFalse);
     expect(Config.legacy(prefs).port, 8080);
   });
 }

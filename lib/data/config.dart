@@ -42,7 +42,7 @@ class Account {
 class Config {
   const Config({
     this.port = 8080,
-    this.readOnly = true,
+    this.readOnly = false,
     this.users = const [],
     this.services = Services.web,
     this.davAtRoot = false,
@@ -96,6 +96,7 @@ class Config {
     );
   }
   factory Config.legacy(SharedPreferences prefs) {
+    if (!ConfigStore._legacyKeys.any(prefs.containsKey)) return const Config();
     final login = prefs.getBool('useAuth') ?? false;
     return Config(
       port: parsePort(prefs.getString('port') ?? '') ?? 8080,
@@ -112,6 +113,13 @@ class Config {
 }
 
 class ConfigStore {
+  static const _legacyKeys = [
+    'password',
+    'username',
+    'useAuth',
+    'port',
+    'initNetwork',
+  ];
   static const _storage = MethodChannel('sharer/config');
   Future<void> save(Config config) =>
       _storage.invokeMethod<void>('save', jsonEncode(config));
@@ -119,13 +127,7 @@ class ConfigStore {
     final raw = await _storage.invokeMethod<String>('load');
     final config = raw == null ? Config.legacy(prefs) : Config.decode(raw);
     if (raw == null) await save(config);
-    for (final key in [
-      'password',
-      'username',
-      'useAuth',
-      'port',
-      'initNetwork',
-    ]) {
+    for (final key in _legacyKeys) {
       if (prefs.containsKey(key)) await prefs.remove(key);
     }
     return config;
