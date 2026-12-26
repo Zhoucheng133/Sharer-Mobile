@@ -49,3 +49,4 @@ app.*.map.json
 /android/app/src/main/jniLibs/armeabi-v7a/libserver.so
 /android/app/src/main/jniLibs/x86_64/libserver.so
 pull.sh
+push.sh
