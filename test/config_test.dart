@@ -22,6 +22,19 @@ void main() {
   });
   tearDown(() => messenger.setMockMethodCallHandler(channel, null));
 
+  test('service selection survives storage and old configs stay web only', () {
+    final previous = Config.decode('{"port":9001,"readonly":true,"users":[]}');
+    expect(previous.services, Services.web);
+    expect(previous.davAtRoot, isFalse);
+    expect(previous.serviceMask, 1);
+    final dav = previous.copyWith(services: Services.dav);
+    expect(dav.serviceMask, 2);
+    final saved = Config.decode(jsonEncode(dav.copyWith(davAtRoot: true)));
+    expect(saved.serviceMask, 6);
+    expect(saved.copyWith(services: Services.both).serviceMask, 3);
+    expect(saved.copyWith(services: Services.web).serviceMask, 1);
+  });
+
   test(
     'removes legacy secrets only after successfully storing the account',
     () async {

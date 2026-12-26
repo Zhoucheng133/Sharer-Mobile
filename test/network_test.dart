@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sharer_mobile/data/config.dart';
@@ -12,26 +13,84 @@ void main() {
       throwsA(ServerError.portBusy),
     );
   });
-  test('probe verifies guest permissions and auth mode', () async {
-    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
-    addTearDown(() => server.close(force: true));
-    server.listen((req) {
-      expect(req.uri.path, '/api/auth');
-      req.response
-        ..write('{"ok":true,"useAuth":false,"readOnly":true}')
-        ..close();
-    });
-    final config = Config(port: server.port);
-    expect(await const Server().ready(config), isTrue);
-    expect(
-      await const Server().ready(config.copyWith(readOnly: false)),
-      isFalse,
+
+  // Supply a host build of core to exercise the same FFI bindings as Android.
+  const path = String.fromEnvironment('TEST_SERVER_LIBRARY');
+  if (path.isNotEmpty) {
+    test(
+      'native services expose only selected routes and enforce access',
+      () async {
+        final root = await Directory.systemTemp.createTemp('sharer-mobile-');
+        addTearDown(() => root.delete(recursive: true));
+        final server = Server(libraryPath: File(path).absolute.path);
+        addTearDown(server.stop);
+        final socket = await ServerSocket.bind(InternetAddress.anyIPv4, 0);
+        final port = socket.port;
+        await socket.close();
+        final config = Config(port: port);
+        final client = HttpClient()..findProxy = (_) => 'DIRECT';
+        addTearDown(() => client.close(force: true));
+        Future<void> check(
+          String method,
+          String route,
+          int expected, {
+          bool login = false,
+        }) async {
+          final req = await client.openUrl(
+            method,
+            Uri.http('127.0.0.1:$port', route),
+          );
+          if (login) {
+            req.headers.set(
+              'Authorization',
+              'Basic ${base64Encode(utf8.encode("alex:p:a"))}',
+            );
+          }
+          if (method == 'PROPFIND') req.headers.set('Depth', '0');
+          if (method == 'PUT') req.write('hello');
+          final res = await req.close();
+          await res.drain<void>();
+          expect(res.statusCode, expected, reason: '$method $route');
+        }
+
+        await expectLater(
+          server.start(config, '${root.path}/missing'),
+          throwsA(ServerError.root),
+        );
+        await server.start(config, root.path);
+        await check('GET', '/api/auth', 200);
+        await check('PROPFIND', '/dav', 404);
+        await server.stop();
+
+        final dav = config.copyWith(services: Services.dav);
+        await server.start(dav, root.path);
+        await check('GET', '/api/auth', 404);
+        await check('PROPFIND', '/dav', 207);
+        await check('PUT', '/dav/file', 403);
+        await server.stop();
+
+        await server.start(dav.copyWith(davAtRoot: true), root.path);
+        await check('PROPFIND', '/', 207);
+        await check('PROPFIND', '/dav', 404);
+        await server.stop();
+
+        await Directory('${root.path}/team').create();
+        final both = config.copyWith(
+          services: Services.both,
+          davAtRoot: true,
+          users: [const Account('alex', 'p:a', root: 'team')],
+        );
+        await server.start(both, root.path);
+        await check('GET', '/api/auth', 200);
+        await check('PROPFIND', '/dav', 401);
+        await check('PROPFIND', '/dav', 207, login: true);
+        await check('PUT', '/dav/file', 403, login: true);
+        await server.stop();
+
+        await server.start(both.copyWith(readOnly: false), root.path);
+        await check('PUT', '/dav/file', 201, login: true);
+        expect(await File('${root.path}/team/file').readAsString(), 'hello');
+      },
     );
-    expect(
-      await const Server().ready(
-        config.copyWith(users: [const Account('a', 'p')]),
-      ),
-      isFalse,
-    );
-  });
+  }
 }

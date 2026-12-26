@@ -6,8 +6,6 @@ import 'config.dart';
 import 'files.dart';
 import 'server.dart';
 
-enum Status { idle, starting, online, stopping }
-
 class Controller extends ChangeNotifier {
   Controller(
     this.library,
@@ -31,15 +29,20 @@ class Controller extends ChangeNotifier {
   Config config;
   ThemeMode theme;
   int? language;
-  Status status = Status.idle;
+  bool _online = false;
+  bool get online => _online;
+  // Serialize native calls without publishing transient UI states.
+  bool _switching = false;
   List<String> addresses = [];
   String? address;
   bool saving = false;
-  bool get online => status == Status.online;
-  bool get locked => status != Status.idle || saving;
-  bool get busy =>
-      saving || status == Status.starting || status == Status.stopping;
+  bool get locked => online || _switching || saving;
   String? get url => address == null ? null : 'http://$address:${config.port}';
+  String? get davUrl {
+    final base = url;
+    if (base == null || !config.services.hasDav) return null;
+    return config.useDavRoot ? base : '$base/dav';
+  }
 
   void setTheme(ThemeMode value) {
     theme = value;
@@ -76,20 +79,24 @@ class Controller extends ChangeNotifier {
   }
 
   Future<void> refresh() async {
+    await _loadAddresses();
+    notifyListeners();
+  }
+
+  Future<void> _loadAddresses() async {
     try {
       addresses = await server.addresses();
     } catch (_) {
       addresses = [];
     }
-    select(addresses.contains(address) ? address : addresses.firstOrNull);
+    if (!addresses.contains(address)) address = addresses.firstOrNull;
   }
 
   Future<void> start() async {
     if (locked) return;
-    status = Status.starting;
-    notifyListeners();
+    _switching = true;
     try {
-      await refresh();
+      await _loadAddresses();
       if (address == null) throw ServerError.noNetwork;
       final names = <String>{};
       for (final user in config.users) {
@@ -97,6 +104,9 @@ class Controller extends ChangeNotifier {
             user.password.isEmpty ||
             !names.add(user.name)) {
           throw ServerError.account;
+        }
+        if (!config.services.supportsUsername(user.name)) {
+          throw ServerError.davUsername;
         }
         if (user.root.isNotEmpty) {
           try {
@@ -110,26 +120,21 @@ class Controller extends ChangeNotifier {
         }
       }
       await server.start(config, library.root);
-      status = Status.online;
-    } catch (_) {
-      status = Status.idle;
-      rethrow;
+      _online = true;
     } finally {
+      _switching = false;
       notifyListeners();
     }
   }
 
   Future<void> stop() async {
-    if (!online) return;
-    status = Status.stopping;
-    notifyListeners();
+    if (!online || _switching) return;
+    _switching = true;
     try {
       await server.stop();
-      status = Status.idle;
-    } catch (_) {
-      status = Status.online;
-      rethrow;
+      _online = false;
     } finally {
+      _switching = false;
       notifyListeners();
     }
   }

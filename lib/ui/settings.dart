@@ -13,6 +13,21 @@ class Settings extends StatelessWidget {
   const Settings(this.model, {super.key});
   final Controller model;
 
+  Future<void> editServices(BuildContext context) async {
+    final t = context.t;
+    final index = await choose(context, t.services, [
+      (Icons.language_rounded, t.serviceName(Services.web)),
+      (Icons.dns_outlined, t.serviceName(Services.dav)),
+      (Icons.layers_outlined, t.serviceName(Services.both)),
+    ], selected: model.config.services.index);
+    if (index == null) return;
+    final services = Services.values[index];
+    if (model.config.users.any((u) => !services.supportsUsername(u.name))) {
+      throw ServerError.davUsername;
+    }
+    await model.change(model.config.copyWith(services: services));
+  }
+
   Future<void> editPort(BuildContext context) async {
     final t = context.t;
     final port = await prompt(
@@ -97,7 +112,12 @@ class Settings extends StatelessWidget {
     final t = context.t;
     final config = model.config;
     final locked = model.locked;
-    final themes = [t.system, t('Light', '浅色', '淺色'), t('Dark', '深色', '深色')];
+    final themes = [
+      (Icons.contrast_rounded, t.system),
+      (Icons.light_mode_rounded, t('Light', '浅色', '淺色')),
+      (Icons.dark_mode_rounded, t('Dark', '深色', '深色')),
+    ];
+    final (themeIcon, themeName) = themes[model.theme.index];
     final langs = [t.system, ...languages];
     return ListView(
       padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
@@ -118,7 +138,7 @@ class Settings extends StatelessWidget {
           ],
         ),
         Section(t.access),
-        if (model.status != Status.idle)
+        if (model.online)
           Padding(
             padding: const EdgeInsets.only(bottom: 12),
             child: Text(
@@ -128,6 +148,31 @@ class Settings extends StatelessWidget {
           ),
         Panel(
           children: [
+            Tile(
+              Icons.wifi_tethering_rounded,
+              t.services,
+              detail: t.serviceName(config.services),
+              onTap: locked
+                  ? null
+                  : () => attempt(context, () => editServices(context)),
+            ),
+            if (config.services == Services.dav) ...[
+              const Divider(height: 1, indent: 72),
+              Tile(
+                Icons.link_rounded,
+                t.davAtRoot,
+                trailing: Switch.adaptive(
+                  value: config.davAtRoot,
+                  onChanged: locked
+                      ? null
+                      : (v) => attempt(
+                          context,
+                          () => model.change(config.copyWith(davAtRoot: v)),
+                        ),
+                ),
+              ),
+            ],
+            const Divider(height: 1, indent: 72),
             Tile(
               Icons.router_outlined,
               t.port,
@@ -230,13 +275,16 @@ class Settings extends StatelessWidget {
             ),
             const Divider(height: 1, indent: 72),
             Tile(
-              Icons.contrast_rounded,
+              themeIcon,
               t.appearance,
-              detail: themes[model.theme.index],
+              detail: themeName,
               onTap: () async {
-                final index = await choose(context, t.appearance, [
-                  for (final l in themes) (Icons.contrast, l),
-                ], selected: model.theme.index);
+                final index = await choose(
+                  context,
+                  t.appearance,
+                  themes,
+                  selected: model.theme.index,
+                );
                 if (index != null) model.setTheme(ThemeMode.values[index]);
               },
             ),
@@ -277,6 +325,10 @@ class _AccountDialogState extends State<AccountDialog> {
           (pair) => pair.$1 != widget.index && pair.$2.name == login,
         )) {
       setState(() => error = t.problem(ServerError.account));
+      return;
+    }
+    if (!model.config.services.supportsUsername(login)) {
+      setState(() => error = t.problem(ServerError.davUsername));
       return;
     }
     if (folder.isNotEmpty) {

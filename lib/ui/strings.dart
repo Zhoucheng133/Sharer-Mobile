@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../data/config.dart';
 import '../data/files.dart';
 import '../data/server.dart';
 
@@ -32,6 +33,17 @@ class Strings {
   String get save => call('Save', '保存', '儲存');
   String get refresh => call('Refresh', '刷新', '重新整理');
   String get port => call('Port', '端口', '連接埠');
+  String get services => call('Services', '共享服务', '共享服務');
+  String serviceName(Services mode) => switch (mode) {
+    Services.web => call('Web', '网页', '網頁'),
+    Services.dav => 'WebDAV',
+    Services.both => call('Web + WebDAV', '网页 + WebDAV', '網頁 + WebDAV'),
+  };
+  String get davAtRoot => call(
+    'Omit /dav from the WebDAV address',
+    '省略 WebDAV 地址中的 /dav',
+    '省略 WebDAV 位址中的 /dav',
+  );
   String get access => call('Access', '访问权限', '存取權限');
   String get accounts => call('Accounts', '访问账号', '存取帳號');
   String get guest => call('Anyone on the network', '同一网络内的所有人', '相同網路上的所有人');
@@ -39,9 +51,9 @@ class Strings {
   String get write => call('Read & write', '读写', '讀寫');
   String get force => call('Read only for everyone', '全局只读', '全部唯讀');
   String get restricted => call(
-    'Stop sharing to change access or port.',
-    '停止共享后可修改权限和端口。',
-    '停止共享後可修改權限和連接埠。',
+    'Stop sharing to change services, access or port.',
+    '停止共享后可修改服务、权限和端口。',
+    '停止共享後可修改服務、權限和連接埠。',
   );
   String get folder => call('Folder', '文件夹', '資料夾');
   String get root => call('Shared files', '共享文件', '共享檔案');
@@ -61,7 +73,7 @@ class Strings {
   String get password => call('Password', '密码', '密碼');
   String get start => call('Start sharing', '开始共享', '開始共享');
   String get stop => call('Stop sharing', '停止共享', '停止共享');
-  String get address => call('Web address', '访问地址', '存取網址');
+  String get address => call('Connection address', '访问地址', '存取網址');
   String get trust => call(
     'Use a trusted network. HTTP traffic is unencrypted.',
     '请使用可信网络，HTTP 传输未加密。',
@@ -97,6 +109,11 @@ class Strings {
       'Each account needs a unique name and a password.',
       '用户名不能重复，用户名和密码均不能为空。',
       '使用者名稱不能重複，名稱和密碼均不能為空。',
+    ),
+    ServerError.davUsername => call(
+      'WebDAV usernames cannot contain a colon.',
+      'WebDAV 用户名不能含有英文冒号。',
+      'WebDAV 使用者名稱不能含有英文冒號。',
     ),
     ServerError.root => call(
       'Check the folder assigned to each account.',

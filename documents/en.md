@@ -15,9 +15,9 @@ Share files from an Android phone with devices on the same local network. The ph
 
 1. Connect both devices to the same trusted network.
 2. In **Files**, tap **Add files** to import files or photos, or create a folder first. Imports are copies stored inside the app.
-3. Check **Settings**. New installations allow anonymous, read-only access. To receive uploads, add an account first, then turn off **Read only for everyone**.
-4. In **Sharing**, tap **Start sharing**. Scan the QR code or open the full address in another device's browser, such as `http://192.168.1.20:8080`. Tap the code to enlarge it.
-5. Keep the app running during transfers. Tap **Stop sharing** when finished or before changing the port, accounts or permissions.
+3. In **Settings**, choose **Web**, **WebDAV** or **Web + WebDAV** under **Services**. New installations allow anonymous, read-only access. To receive uploads, add an account first, then turn off **Read only for everyone**.
+4. In **Sharing**, tap **Start sharing**. Scan the QR code or open the full address in another device's browser, such as `http://192.168.1.20:8080`. Tap the code to enlarge it. For WebDAV, copy the WebDAV address, such as `http://192.168.1.20:8080/dav`, into your client.
+5. Keep the app running during transfers. Tap **Stop sharing** when finished or before changing services, the port, accounts or permissions.
 
 <p align="center">
   <img src="../screenshots/en/1.png" width="31%" alt="Active sharing and QR code">
@@ -31,7 +31,9 @@ Long-press to select multiple items and use the menu to copy, move, share or del
 
 ## Access controls
 
-| Setting | Browser access |
+Web and WebDAV share the same port, folders, accounts and permissions. New installations and upgrades default to Web only. When running WebDAV alone, you can omit `/dav` in **Settings**. WebDAV usernames cannot contain a colon.
+
+| Setting | Access |
 | --- | --- |
 | No accounts | Anyone who can reach the server can connect |
 | One or more accounts | Visitors must sign in. Each account can be read-only or restricted to an existing subfolder such as `Photos/2026`. Leave the folder blank to share the entire library |
@@ -67,4 +69,11 @@ git submodule update --init --recursive
 flutter build apk --release --target-platform android-arm64
 ```
 
-The script builds and embeds the web UI, runs Go tests, cross-compiles the library, checks exports and copies `core/build/libserver.so` to `android/app/src/main/jniLibs/arm64-v8a/libserver.so`. The [Flutter bindings](../lib/data/server.dart) use the JSON account list and read-only integer pointer defined by [library.go](../core/library.go).
+The script builds and embeds the web UI, runs Go tests, cross-compiles the library, checks exports and copies `core/build/libserver.so` to `android/app/src/main/jniLibs/arm64-v8a/libserver.so`. The [Flutter bindings](../lib/data/server.dart) pass the JSON account list, read-only flag and service bitmask to `StartServices` in [library.go](../core/library.go).
+
+On macOS, build a local library to include live web and WebDAV requests in the test suite.
+
+```sh
+(cd core && go build -buildmode=c-shared -o build/test-server.dylib .)
+flutter test --dart-define=TEST_SERVER_LIBRARY=core/build/test-server.dylib
+```

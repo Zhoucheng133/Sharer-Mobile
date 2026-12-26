@@ -26,10 +26,10 @@ build_library() {
     export CGO_ENABLED=1 GOOS=android GOARCH="$arch" CC="$cc"
     if [[ "$arch" == arm ]]; then export GOARM=7; fi
     go build -trimpath -buildmode=c-shared -ldflags="-s -w" -o "$out/libserver.so" .
-    grep -F 'extern void StartServer(char* port, char* path, char* users, int* readonly);' "$out/libserver.h"
+    grep -F 'extern int StartServices(char* port, char* path, char* users, int readonly, int services);' "$out/libserver.h"
     grep -F 'extern void StopServer(void);' "$out/libserver.h"
     exports=$("$bin/llvm-nm" -D --defined-only "$out/libserver.so")
-    for symbol in StartServer StopServer; do
+    for symbol in StartServices StopServer; do
       grep -E " T ${symbol}$" <<< "$exports"
     done
   )

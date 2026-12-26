@@ -15,9 +15,9 @@
 
 1. 将手机和接收设备连接到同一可信网络。
 2. 在「文件」中点「添加文件」，从文件选择器或相册导入，也可以先新建文件夹。导入会在应用内创建副本。
-3. 在「设置」中检查访问权限。新安装默认允许匿名只读访问。需要接收文件时，建议先添加账号，再关闭全局只读。
-4. 在「共享」中点「开始共享」。在另一台设备上扫码，或在浏览器输入完整地址，例如 `http://192.168.1.20:8080`。点二维码可放大。
-5. 传输期间请保持应用运行，完成后点「停止共享」。更改端口、账号或权限前也要先停止共享。
+3. 在「设置」的「共享服务」中选择网页、WebDAV 或同时开启两者，再检查访问权限。新安装默认允许匿名只读访问。需要接收文件时，建议先添加账号，再关闭全局只读。
+4. 在「共享」中点「开始共享」。网页可扫码或在浏览器中打开，例如 `http://192.168.1.20:8080`。使用 WebDAV 时，将对应地址（例如 `http://192.168.1.20:8080/dav`）复制到 WebDAV 客户端。点二维码可放大。
+5. 传输期间请保持应用运行，完成后点「停止共享」。更改服务、端口、账号或权限前也要先停止共享。
 
 <p align="center">
   <img src="screenshots/cn/1.png" width="31%" alt="正在共享和访问二维码">
@@ -31,7 +31,9 @@
 
 ## 谁可以访问
 
-| 设置 | 浏览器权限 |
+网页和 WebDAV 共用端口、目录、账号和权限。默认只开启网页，升级也沿用此模式。仅开启 WebDAV 时，可以在设置中省略地址中的 `/dav`。WebDAV 用户名不能包含英文冒号。
+
+| 设置 | 访问权限 |
 | --- | --- |
 | 无账号 | 能连接到手机服务的任何人都可以访问 |
 | 添加账号 | 所有访客必须登录。可以为各账号设置只读和已有子目录，如 `Photos/2026`。目录留空表示整个共享目录 |
@@ -67,4 +69,11 @@ git submodule update --init --recursive
 flutter build apk --release --target-platform android-arm64
 ```
 
-脚本构建并嵌入网页，运行 Go 测试，交叉编译并检查导出符号，再将 `core/build/libserver.so` 复制到 `android/app/src/main/jniLibs/arm64-v8a/libserver.so`。Flutter 绑定见 [server.dart](lib/data/server.dart)，与 [library.go](core/library.go) 的账号 JSON 和只读整数指针接口配套。
+脚本构建并嵌入网页，运行 Go 测试，交叉编译并检查导出符号，再将 `core/build/libserver.so` 复制到 `android/app/src/main/jniLibs/arm64-v8a/libserver.so`。Flutter 绑定见 [server.dart](lib/data/server.dart)，与 [library.go](core/library.go) 的 `StartServices` 接口配套，传入账号 JSON、只读标志和服务位掩码。
+
+在 macOS 上可额外构建本机动态库，运行包含实际网页和 WebDAV 请求的集成测试。
+
+```sh
+(cd core && go build -buildmode=c-shared -o build/test-server.dylib .)
+flutter test --dart-define=TEST_SERVER_LIBRARY=core/build/test-server.dylib
+```

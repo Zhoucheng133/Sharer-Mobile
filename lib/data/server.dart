@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:convert';
 import 'dart:ffi';
 import 'dart:io';
@@ -8,27 +7,43 @@ import 'package:ffi/ffi.dart';
 import 'config.dart';
 
 typedef _Start =
-    Void Function(Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>, Pointer<Int>);
+    Int Function(Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>, Int, Int);
 typedef _StartDart =
-    void Function(Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>, Pointer<Int>);
+    int Function(Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>, int, int);
 
-enum ServerError { portBusy, unavailable, account, root, noNetwork }
+enum ServerError {
+  portBusy,
+  unavailable,
+  account,
+  davUsername,
+  root,
+  noNetwork,
+}
 
 class Server {
-  const Server();
-  static DynamicLibrary get _library => DynamicLibrary.open('libserver.so');
+  const Server({this.libraryPath = 'libserver.so'});
+  final String libraryPath;
+  DynamicLibrary get _library => DynamicLibrary.open(libraryPath);
 
-  static void _start(Config config, String root) {
-    final start = _library.lookupFunction<_Start, _StartDart>('StartServer');
-    using((arena) {
-      final flag = arena<Int>()..value = config.readOnly ? 1 : 0;
-      start(
+  void _start(Config config, String root) {
+    final start = _library.lookupFunction<_Start, _StartDart>('StartServices');
+    final result = using(
+      (arena) => start(
         config.port.toString().toNativeUtf8(allocator: arena),
         root.toNativeUtf8(allocator: arena),
         jsonEncode(config.users).toNativeUtf8(allocator: arena),
-        flag,
-      );
-    });
+        config.readOnly ? 1 : 0,
+        config.serviceMask,
+      ),
+    );
+    if (result != 0) {
+      throw switch (result) {
+        -1 => ServerError.root,
+        -2 => ServerError.portBusy,
+        -3 => ServerError.account,
+        _ => ServerError.unavailable,
+      };
+    }
   }
 
   Future<void> stop() => Isolate.run(
@@ -38,7 +53,7 @@ class Server {
   );
 
   Future<void> start(Config config, String root) async {
-    // The void C API logs bind errors without reporting them to the caller.
+    // A dual-stack listener can succeed while the IPv4 port is busy.
     try {
       final local = await ServerSocket.bind(
         InternetAddress.loopbackIPv4,
@@ -53,41 +68,8 @@ class Server {
     } on SocketException {
       throw ServerError.portBusy;
     }
-    try {
-      await Isolate.run(() => _start(config, root));
-      for (int i = 0; i < 10; i++) {
-        if (await ready(config)) return;
-        await Future<void>.delayed(const Duration(milliseconds: 120));
-      }
-      throw ServerError.unavailable;
-    } catch (_) {
-      await stop();
-      rethrow;
-    }
-  }
-
-  Future<bool> ready(Config config) async {
-    final client = HttpClient()..findProxy = (_) => 'DIRECT';
-    Future<bool> check() async {
-      final request = await client.getUrl(
-        Uri.http('127.0.0.1:${config.port}', '/api/auth'),
-      );
-      request.followRedirects = false;
-      final response = await request.close();
-      if (response.statusCode != 200) return false;
-      final data = jsonDecode(await response.transform(utf8.decoder).join());
-      return data['ok'] == true &&
-          data['useAuth'] == config.users.isNotEmpty &&
-          data['readOnly'] == (config.users.isNotEmpty || config.readOnly);
-    }
-
-    try {
-      return await check().timeout(const Duration(milliseconds: 600));
-    } catch (_) {
-      return false;
-    } finally {
-      client.close(force: true);
-    }
+    // StartServices binds before returning, including in WebDAV-only mode.
+    await Isolate.run(() => _start(config, root));
   }
 
   Future<List<String>> addresses() async {
