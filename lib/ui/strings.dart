@@ -80,9 +80,9 @@ class Strings {
     '請使用可信網路，HTTP 傳輸未加密。',
   );
   String get writable => call(
-    'Visitors can upload, rename and delete files.',
-    '访客可以上传、重命名和删除文件。',
-    '訪客可以上傳、重新命名及刪除檔案。',
+    'Everyone can read and write.',
+    '所有人都可以读写',
+    '所有人都可以读写',
   );
   String get error => call(
     'Couldn’t complete this action. Try again.',
